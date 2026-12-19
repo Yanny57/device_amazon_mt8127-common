@@ -90,3 +90,10 @@ extern "C" int AndroidBitmap_lockPixels(void* /* env */, void* /* jbitmap */, vo
 extern "C" int AndroidBitmap_unlockPixels(void* /* env */, void* /* jbitmap */) {
     return -1;
 }
+
+// status_t GraphicBufferMapper::unlock(buffer_handle_t): A17 added an
+// optional out-fence argument. With nullptr it waits for the fence itself.
+extern "C" status_t _ZN7android19GraphicBufferMapper6unlockEPK13native_handle(
+        GraphicBufferMapper* self, buffer_handle_t handle) {
+    return self->unlock(handle, nullptr);
+}
