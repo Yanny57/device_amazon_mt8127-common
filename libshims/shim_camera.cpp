@@ -10,10 +10,22 @@
 #include <ui/GraphicBuffer.h>
 #include <ui/GraphicBufferMapper.h>
 #include <string>
-#include <sensor/SensorEventQueue.h>
-#include <sensor/SensorManager.h>
 #include <utils/String16.h>
+#include <utils/String8.h>
+#include <utils/RefBase.h>
 #include <binder/IServiceManager.h>
+
+// Only the two SensorManager calls used below. The real header pulls in the
+// libsensor AIDL headers, which have no vendor variant.
+namespace android {
+class SensorEventQueue : public RefBase {};
+class SensorManager {
+  public:
+    static SensorManager& getInstanceForPackage(const String16& packageName);
+    sp<SensorEventQueue> createEventQueue(String8 packageName = String8(""), int mode = 0,
+                                          String16 attributionTag = String16(""));
+};
+}  // namespace android
 
 using namespace android;
 
