@@ -23,7 +23,6 @@ bin/kdestroy
 bin/kinit
 bin/kisd
 bin/klist
-bin/kpoc_charger
 bin/kswitch
 bin/kvno
 bin/meta_tst
@@ -63,7 +62,6 @@ lib/hw/thermal.mt8127.so
 lib/lib_uree_mtk_crypto.so
 lib/lib_uree_mtk_video_secure_al.so
 lib/lib3a.so
-lib/libaal.so
 lib/libaed.so
 lib/libaudiocompensationfilter.so
 lib/libaudiocomponentengine.so
@@ -150,10 +148,8 @@ lib/libMtkOmxG711Dec.so
 lib/libMtkOmxGsmDec.so
 lib/libMtkOmxMp3Dec.so
 lib/libMtkOmxRawDec.so
-lib/libMtkOmxVdecEx.so
 lib/libMtkOmxVdec.so
 lib/libMtkOmxVorbisEnc.so
-lib/libMtkOmxAIVPlayer.so
 lib/libMtkOmxCore.so
 lib/libMtkOmxMp3Dec.so
 lib/libMtkOmxVdec.so

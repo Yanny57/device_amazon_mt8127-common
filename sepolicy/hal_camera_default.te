@@ -1,0 +1,6 @@
+# MTK HAL1 camera blobs (libcam_platform) map gralloc buffers themselves
+allow hal_camera_default hal_graphics_mapper_hwservice:hwservice_manager find;
+vndbinder_use(hal_camera_default)
+# MTK camera probes /proc/meminfo-style nodes and the DDR type sysfs node
+allow hal_camera_default proc:file r_file_perms;
+allow hal_camera_default sysfs_ddr_type:file r_file_perms;

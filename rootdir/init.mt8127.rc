@@ -466,7 +466,6 @@ on boot
 
 on charger
     mount ext4 /dev/block/platform/mtk-msdc.0/by-name/system /system ro wait
-    start kpoc_charger
     start bat_logging
 
 
@@ -705,11 +704,6 @@ service dhcpcd_eth0 /system/bin/dhcpcd -BK -dd
 	group net_admin net_raw
 	disabled
 	oneshot
-
-service kpoc_charger /vendor/bin/kpoc_charger
-    user root
-    group root
-    class charger
 
 service bat_logging /system/bin/battery_lifetime_data
     class main
