@@ -465,8 +465,15 @@ on boot
     insmod /vendor/lib/modules/ufsd.ko
 
 on charger
-    mount ext4 /dev/block/platform/mtk-msdc.0/by-name/system /system ro wait
-    start bat_logging
+    # The kernel adds androidboot.mode=charger for power-off charging boots
+    write /sys/class/leds/lcd-backlight/brightness 100
+
+service charger /system/bin/charger
+    class charger
+    user system
+    group system graphics input
+    capabilities SYS_BOOT
+    file /dev/kmsg w
 
 
 ########## SERVICES ##########

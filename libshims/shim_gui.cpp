@@ -3,6 +3,9 @@
 #include <gui/BufferQueue.h>
 #include <gui/SurfaceComposerClient.h>
 #include <gui/SurfaceControl.h>
+#include <android-base/properties.h>
+#include <ui/DisplayMode.h>
+#include <ui/DisplayState.h>
 #include <ui/Fence.h>
 
 using android::PixelFormat;
@@ -45,6 +48,48 @@ extern "C"
         return ids.empty() ? nullptr : SurfaceComposerClient::getPhysicalDisplayToken(ids.front());
     }
 #pragma clang diagnostic pop
+
+    /* Nougat SurfaceComposerClient::getDisplayInfo(display, DisplayInfo*), used by
+     * libgui_ext (MTK OMX decoders). Gone since R; rebuilt from the display mode
+     * and state. Nougat's DisplayInfo has no newer fields, so fill it by layout. */
+    struct NougatDisplayInfo {
+        uint32_t w;
+        uint32_t h;
+        float xdpi;
+        float ydpi;
+        float fps;
+        float density;
+        uint8_t orientation;
+        bool secure;
+        int64_t appVsyncOffset;
+        int64_t presentationDeadline;
+    };
+    static_assert(sizeof(NougatDisplayInfo) == 48, "unexpected Nougat DisplayInfo layout");
+
+    android::status_t _ZN7android21SurfaceComposerClient14getDisplayInfoERKNS_2spINS_7IBinderEEEPNS_11DisplayInfoE(
+            const sp<IBinder>& display, NougatDisplayInfo* info) {
+        if (display == nullptr || info == nullptr) return android::BAD_VALUE;
+        android::ui::DisplayMode mode;
+        android::status_t err = SurfaceComposerClient::getActiveDisplayMode(display, &mode);
+        if (err != android::NO_ERROR) return err;
+        android::ui::DisplayState state;
+        if (SurfaceComposerClient::getDisplayState(display, &state) != android::NO_ERROR) {
+            state.orientation = android::ui::ROTATION_0;
+        }
+        const bool rotated = state.orientation == android::ui::ROTATION_90 ||
+                state.orientation == android::ui::ROTATION_270;
+        info->w = rotated ? mode.resolution.height : mode.resolution.width;
+        info->h = rotated ? mode.resolution.width : mode.resolution.height;
+        info->xdpi = mode.xDpi;
+        info->ydpi = mode.yDpi;
+        info->fps = mode.peakRefreshRate;
+        info->density = android::base::GetIntProperty("ro.sf.lcd_density", 160) / 160.0f;
+        info->orientation = static_cast<uint8_t>(state.orientation);
+        info->secure = true;
+        info->appVsyncOffset = mode.appVsyncOffset;
+        info->presentationDeadline = mode.presentationDeadline;
+        return android::NO_ERROR;
+    }
 
     /* Fence::~Fence() is inline in Q, closes the fd held after the refcount. */
     void _ZN7android5FenceD1Ev(Fence* fence) {

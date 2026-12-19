@@ -41,7 +41,7 @@ include $(BUILD_SHARED_LIBRARY)
 
 include $(CLEAR_VARS)
 LOCAL_SRC_FILES := shim_gui.cpp
-LOCAL_SHARED_LIBRARIES := libui libutils libbinder libhidlbase libhidltransport \
+LOCAL_SHARED_LIBRARIES := libbase libui libutils libbinder libhidlbase libhidltransport \
     android.hardware.graphics.bufferqueue@1.0 android.hardware.graphics.bufferqueue@2.0 \
     android.hidl.token@1.0-utils
 LOCAL_STATIC_LIBRARIES := libgui_window_info_static libgui_aidl_static
