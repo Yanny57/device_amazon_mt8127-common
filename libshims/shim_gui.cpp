@@ -37,9 +37,12 @@ extern "C"
         return client->createSurface(name, w, h, format, flags);
     }
 
-    /* Nougat SurfaceComposerClient::getBuiltInDisplay(id); Q uses display tokens. */
+    /* Nougat SurfaceComposerClient::getBuiltInDisplay(id); Q uses display tokens,
+     * 24 has no getInternalDisplayToken(): the first physical display is internal. */
     sp<IBinder> _ZN7android21SurfaceComposerClient17getBuiltInDisplayEi(int32_t id) {
-        return id == 0 ? SurfaceComposerClient::getInternalDisplayToken() : nullptr;
+        if (id != 0) return nullptr;
+        const auto ids = SurfaceComposerClient::getPhysicalDisplayIds();
+        return ids.empty() ? nullptr : SurfaceComposerClient::getPhysicalDisplayToken(ids.front());
     }
 #pragma clang diagnostic pop
 

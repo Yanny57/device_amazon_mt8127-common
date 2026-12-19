@@ -1,0 +1,69 @@
+From b259fb7545729ef147042014e012fde963499c0a Mon Sep 17 00:00:00 2001
+From: Yanny57 <duke57883@outlook.com>
+Date: Sat, 19 Dec 2026 07:47:05 -0500
+Subject: [PATCH] ui: Keep Fence non-virtual for legacy blobs
+
+Fence only became polymorphic so tests could mock it. The vtable pointer
+moves the refcount and fd, which old prebuilt blobs (MediaTek OMX on
+Nougat) access through inlined LightRefBase code at offsets 0 and 4:
+their incStrong/decStrong would hit the vptr, and new Fence() from them
+allocates only 8 bytes. Drop the virtual members so the layout is the
+legacy {refcount, fd} again. MockFence keeps compiling but no longer
+overrides anything.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I6bd82ae9677975ba0493feaf1e32311869b31527
+---
+ libs/ui/include/ui/Fence.h          | 6 +++---
+ libs/ui/include_mock/ui/MockFence.h | 4 ++--
+ 2 files changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/libs/ui/include/ui/Fence.h b/libs/ui/include/ui/Fence.h
+index a75ba37..f8d4acd 100644
+--- a/libs/ui/include/ui/Fence.h
++++ b/libs/ui/include/ui/Fence.h
+@@ -113,7 +113,7 @@ public:
+     // fence transitioned to the signaled state.  If the fence is not signaled
+     // then SIGNAL_TIME_PENDING is returned.  If the fence is invalid or if an
+     // error occurs then SIGNAL_TIME_INVALID is returned.
+-    virtual nsecs_t getSignalTime() const;
++    nsecs_t getSignalTime() const;
+ 
+     enum class Status {
+         Invalid,     // Fence is invalid
+@@ -124,7 +124,7 @@ public:
+     // getStatus() returns whether the fence has signaled yet. Prefer this to
+     // getSignalTime() or wait() if all you care about is whether the fence has
+     // signaled.
+-    virtual inline Status getStatus() {
++    inline Status getStatus() {
+         // The sync_wait call underlying wait() has been measured to be
+         // significantly faster than the sync_fence_info call underlying
+         // getSignalTime(), which might otherwise appear to be the more obvious
+@@ -148,7 +148,7 @@ public:
+ private:
+     // Only allow instantiation using ref counting.
+     friend class LightRefBase<Fence>;
+-    virtual ~Fence() = default;
++    ~Fence() = default;
+ 
+     // Allow mocking for unit testing
+     friend class mock::MockFence;
+diff --git a/libs/ui/include_mock/ui/MockFence.h b/libs/ui/include_mock/ui/MockFence.h
+index 71adee4..b35a043 100644
+--- a/libs/ui/include_mock/ui/MockFence.h
++++ b/libs/ui/include_mock/ui/MockFence.h
+@@ -26,8 +26,8 @@ public:
+     MockFence() = default;
+     virtual ~MockFence() = default;
+ 
+-    MOCK_METHOD(nsecs_t, getSignalTime, (), (const, override));
+-    MOCK_METHOD(Status, getStatus, (), (override));
++    MOCK_METHOD(nsecs_t, getSignalTime, (), (const));
++    MOCK_METHOD(Status, getStatus, (), ());
+ };
+ 
+ }; // namespace android::mock
+-- 
+2.55.0
+

@@ -29,6 +29,7 @@ cc_library_static {
         "-Wno-unused-parameter",
         "-Wno-unused-variable",
         "-Wno-unused-function",
+        "-Wno-unused-but-set-variable",
     ],
     include_dirs: [
         "external/libnl/include",

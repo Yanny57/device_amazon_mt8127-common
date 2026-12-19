@@ -45,7 +45,7 @@ LOCAL_SHARED_LIBRARIES := libui libutils libbinder libhidlbase libhidltransport 
     android.hardware.graphics.bufferqueue@1.0 android.hardware.graphics.bufferqueue@2.0 \
     android.hidl.token@1.0-utils
 LOCAL_STATIC_LIBRARIES := libgui_window_info_static libgui_aidl_static
-LOCAL_HEADER_LIBRARIES := libgui_headers gl_headers libnativebase_headers libnativewindow_headers libbinder_headers
+LOCAL_HEADER_LIBRARIES := libgui_headers jni_headers gl_headers libnativebase_headers libnativewindow_headers libbinder_headers
 LOCAL_ALLOW_UNDEFINED_SYMBOLS := true
 LOCAL_C_INCLUDES := frameworks/native/include $(LOCAL_PATH)/include
 LOCAL_MODULE := libshim_gui
