@@ -1,0 +1,100 @@
+From 8c793a5bf9d4b67c806d06e260edc4c24c25a50e Mon Sep 17 00:00:00 2001
+From: Yanny57 <duke57883@outlook.com>
+Date: Sat, 19 Dec 2026 11:50:44 -0500
+Subject: [PATCH] camera2/legacy: Advertise fixed fps ranges from preview frame
+ rates
+
+HAL1 blobs such as the MT8127 camera only list a wide preview fps range
+(5000,60000) plus discrete preview-frame-rate-values. The legacy shim
+mapped only the ranges, so CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES had
+no fixed range and CameraX-based apps (Aperture) found no usable video
+frame rate and crashed when opening video mode.
+
+Add a fixed [f, f] range for each supported preview frame rate that an
+advertised range covers. When such a fixed range is requested, set the
+covering preview fps range and the matching preview frame rate.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I1757a2cf100f701e89e03fee90e62adfe9b2f0af
+---
+ .../camera2/legacy/LegacyMetadataMapper.java  | 26 ++++++++++++++++---
+ .../camera2/legacy/LegacyRequestMapper.java   | 19 ++++++++++++++
+ 2 files changed, 42 insertions(+), 3 deletions(-)
+
+diff --git a/core/java/android/hardware/camera2/legacy/LegacyMetadataMapper.java b/core/java/android/hardware/camera2/legacy/LegacyMetadataMapper.java
+index b79a8eb27..5cbe1d13b 100644
+--- a/core/java/android/hardware/camera2/legacy/LegacyMetadataMapper.java
++++ b/core/java/android/hardware/camera2/legacy/LegacyMetadataMapper.java
+@@ -423,13 +423,33 @@ public class LegacyMetadataMapper {
+             if (rangesSize <= 0) {
+                 throw new AssertionError("At least one FPS range must be supported.");
+             }
+-            Range<Integer>[] ranges = new Range[rangesSize];
+-            int i = 0;
++            List<Range<Integer>> rangeList = new ArrayList<>();
+             for (int[] r : fpsRanges) {
+-                ranges[i++] = Range.create(
++                Range<Integer> range = Range.create(
+                         (int) Math.floor(r[Camera.Parameters.PREVIEW_FPS_MIN_INDEX] / 1000.0),
+                         (int) Math.ceil(r[Camera.Parameters.PREVIEW_FPS_MAX_INDEX] / 1000.0));
++                if (!rangeList.contains(range)) rangeList.add(range);
+             }
++            // Some HALs (MediaTek) list one wide range plus discrete preview
++            // frame rates. Camera2 apps expect a fixed range for video, so offer
++            // [f, f] for each frame rate an advertised range covers.
++            // LegacyRequestMapper maps these back onto the covering range.
++            List<Integer> frameRates = p.getSupportedPreviewFrameRates();
++            if (frameRates != null) {
++                List<Range<Integer>> advertised = new ArrayList<>(rangeList);
++                for (Integer f : frameRates) {
++                    if (f == null || f <= 0) continue;
++                    Range<Integer> fixed = Range.create(f, f);
++                    if (rangeList.contains(fixed)) continue;
++                    for (Range<Integer> r : advertised) {
++                        if (r.contains(f)) {
++                            rangeList.add(fixed);
++                            break;
++                        }
++                    }
++                }
++            }
++            Range<Integer>[] ranges = rangeList.toArray(new Range[0]);
+             m.set(CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES, ranges);
+         }
+ 
+diff --git a/core/java/android/hardware/camera2/legacy/LegacyRequestMapper.java b/core/java/android/hardware/camera2/legacy/LegacyRequestMapper.java
+index 3a4637947..d2e7ac2ac 100644
+--- a/core/java/android/hardware/camera2/legacy/LegacyRequestMapper.java
++++ b/core/java/android/hardware/camera2/legacy/LegacyRequestMapper.java
+@@ -174,9 +174,28 @@ public class LegacyRequestMapper {
+                     break;
+                 }
+             }
++            // A fixed range synthesized by LegacyMetadataMapper from the preview
++            // frame rates: apply the covering range and pin the frame rate.
++            int fixedFps = 0;
++            if (rangeToApply == null && legacyFps[0] == legacyFps[1]) {
++                List<Integer> frameRates = params.getSupportedPreviewFrameRates();
++                int fps = legacyFps[0] / 1000;
++                if (frameRates != null && frameRates.contains(fps)) {
++                    for (int[] range : params.getSupportedPreviewFpsRange()) {
++                        if (range[0] <= legacyFps[0] && legacyFps[1] <= range[1]) {
++                            rangeToApply = range;
++                            fixedFps = fps;
++                            break;
++                        }
++                    }
++                }
++            }
+             if (rangeToApply != null) {
+                 params.setPreviewFpsRange(rangeToApply[Camera.Parameters.PREVIEW_FPS_MIN_INDEX],
+                         rangeToApply[Camera.Parameters.PREVIEW_FPS_MAX_INDEX]);
++                if (fixedFps > 0) {
++                    params.setPreviewFrameRate(fixedFps);
++                }
+             } else {
+                 Log.w(TAG, "Unsupported FPS range set [" + legacyFps[0] + "," + legacyFps[1] + "]");
+             }
+-- 
+2.55.0
+

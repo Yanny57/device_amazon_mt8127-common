@@ -6,6 +6,7 @@ ROOT="${PWD}"
 DEVICE_DIR="device/amazon/mt8127-common"
 REPOSITORIES=(
     'frameworks/av'
+    'frameworks/base'
     'frameworks/native'
     'hardware/interfaces'
     'device/lineage/sepolicy'
