@@ -1,0 +1,55 @@
+From 15a1b32ce700fcf74dc50aed7506f5827d1a3fdf Mon Sep 17 00:00:00 2001
+From: Yanny57 <duke57883@outlook.com>
+Date: Sat, 19 Dec 2026 10:46:43 -0500
+Subject: [PATCH] vold: Tolerate missing ACL and project quota support on old
+ kernels
+
+On 3.x kernels without CONFIG_EXT4_FS_POSIX_ACL (and where sdcardfs is not
+detected) setting the default ACL on /data/media/<user> fails with
+EOPNOTSUPP. That fails CE storage preparation, so system_server destroys
+user 0 and reboots to recovery on first boot. FUSE still enforces MEDIA_RW
+access, so log a warning and continue.
+
+Kernels before 4.5 also lack FS_IOC_FSGETXATTR: treat that the same way
+as the existing FS_IOC_FSSETXATTR fallback for legacy ext4 userdata.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I44d6a0e4ce8a23201c7ddba1c30aa46eb0951609
+---
+ Utils.cpp | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/Utils.cpp b/Utils.cpp
+index 5f0ddfe..d6002a8 100644
+--- a/Utils.cpp
++++ b/Utils.cpp
+@@ -196,6 +196,12 @@ status_t SetDefaultAcl(const std::string& path, mode_t mode, uid_t uid, gid_t gi
+     int ret = setxattr(path.c_str(), XATTR_NAME_POSIX_ACL_DEFAULT, acl_header, size, 0);
+ 
+     if (ret != 0) {
++        if (errno == EOPNOTSUPP) {
++            // Old kernels built without CONFIG_EXT4_FS_POSIX_ACL: the FUSE daemon
++            // still enforces MEDIA_RW access, so carry on without the ACL.
++            PLOG(WARNING) << "Default ACL not supported on " << path << ", skipping";
++            return OK;
++        }
+         PLOG(ERROR) << "Failed to set default ACL on " << path;
+     }
+ 
+@@ -248,6 +254,13 @@ int SetQuotaProjectId(const std::string& path, long projectId) {
+ 
+     int ret = ioctl(fd, FS_IOC_FSGETXATTR, &fsx);
+     if (ret == -1) {
++        int err = errno;
++        // Kernels before 4.5 have no FS_IOC_FSGETXATTR at all
++        if (IsLegacyUserdata(path) && (err == EINVAL || err == ENOTTY || err == EOPNOTSUPP)) {
++            LOG(WARNING) << "Project quota not supported on " << path
++                         << " (errno=" << err << "), skipping for legacy userdata";
++            return 0;
++        }
+         PLOG(ERROR) << "Failed to get extended attributes for " << path << " to get project id.";
+         return ret;
+     }
+-- 
+2.55.0
+
