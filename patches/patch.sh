@@ -7,6 +7,7 @@ DEVICE_DIR="device/amazon/mt8127-common"
 REPOSITORIES=(
     'frameworks/av'
     'hardware/interfaces'
+    'device/lineage/sepolicy'
     'packages/apps/AudioFX'
 )
 

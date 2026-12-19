@@ -1,0 +1,28 @@
+From a39cdf373e5c8b55e63a0970064a691c4a162ca8 Mon Sep 17 00:00:00 2001
+From: Yanny57 <duke57883@outlook.com>
+Date: Sat, 19 Dec 2026 00:42:10 -0500
+Subject: [PATCH] sepolicy: legacy-camera-hal1: Drop removed camera motor HAL
+ client
+
+hal_lineage_camera_motor no longer exists, so the policy fails to build
+with TARGET_HAS_LEGACY_CAMERA_HAL1.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I9edd34a0bd97a50cb7530d661729c21d9fd0ac1d
+---
+ legacy-common/public/legacy-camera-hal1/mediaserver.te | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/legacy-common/public/legacy-camera-hal1/mediaserver.te b/legacy-common/public/legacy-camera-hal1/mediaserver.te
+index ffd5c57..26c9baf 100644
+--- a/legacy-common/public/legacy-camera-hal1/mediaserver.te
++++ b/legacy-common/public/legacy-camera-hal1/mediaserver.te
+@@ -4,5 +4,3 @@ add_hwservice(mediaserver, fwk_camera_hwservice)
+ 
+ allow mediaserver { cameraproxy_service sensor_privacy_service }:service_manager find;
+ allow mediaserver hal_camera_hwservice:hwservice_manager find;
+-
+-hal_client_domain(mediaserver, hal_lineage_camera_motor)
+-- 
+2.55.0
+
