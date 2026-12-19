@@ -6,8 +6,9 @@
  * Q's get_master_mute lands on the blob's create_audio_patch and
  * set_audio_port_config reads past its struct. This module opens the blob and
  * hands out a device with the current layout that forwards to the blob's hooks.
- * Output streams are passed through as-is (the blob's struct only lacks fields
- * the 2.0 HIDL impl never calls for non-MMAP streams). Input streams are
+ * Output streams are wrapped because the blob's struct ends at
+ * get_presentation_position and the 7.x HIDL impl reads the later hooks
+ * (update_source_metadata, set_event_callback, ...). Input streams are also
  * wrapped: the blob's legacy audio_hw_hal predates get_capture_position, so
  * that slot holds its C++ AudioStreamIn pointer, and the HIDL ReadThread would
  * jump into the heap on the first read.
@@ -188,15 +189,161 @@ static size_t get_input_buffer_size(const struct audio_hw_device *dev,
                                     const struct audio_config *config) {
     return L(dev)->get_input_buffer_size ? L(dev)->get_input_buffer_size(L(dev), config) : 0;
 }
+/*
+ * Output stream wrapper. The blob's struct ends at get_presentation_position;
+ * the 7.x HIDL impl reads update_source_metadata, set_event_callback and the
+ * other later hooks, so they must read as NULL rather than heap past the end.
+ */
+struct wrapper_stream_out {
+    struct audio_stream_out stream;
+    struct audio_stream_out *legacy;
+};
+
+#define LOUT(s) (((struct wrapper_stream_out *)(s))->legacy)
+#define OCOMMON(s) (&LOUT(s)->common)
+
+static uint32_t out_get_sample_rate(const struct audio_stream *s) {
+    return OCOMMON(s)->get_sample_rate(OCOMMON(s));
+}
+static int out_set_sample_rate(struct audio_stream *s, uint32_t rate) {
+    return OCOMMON(s)->set_sample_rate(OCOMMON(s), rate);
+}
+static size_t out_get_buffer_size(const struct audio_stream *s) {
+    return OCOMMON(s)->get_buffer_size(OCOMMON(s));
+}
+static audio_channel_mask_t out_get_channels(const struct audio_stream *s) {
+    return OCOMMON(s)->get_channels(OCOMMON(s));
+}
+static audio_format_t out_get_format(const struct audio_stream *s) {
+    return OCOMMON(s)->get_format(OCOMMON(s));
+}
+static int out_set_format(struct audio_stream *s, audio_format_t format) {
+    return OCOMMON(s)->set_format(OCOMMON(s), format);
+}
+static int out_standby(struct audio_stream *s) {
+    return OCOMMON(s)->standby(OCOMMON(s));
+}
+static int out_dump(const struct audio_stream *s, int fd) {
+    return OCOMMON(s)->dump(OCOMMON(s), fd);
+}
+static audio_devices_t out_get_device(const struct audio_stream *s) {
+    return OCOMMON(s)->get_device(OCOMMON(s));
+}
+static int out_set_device(struct audio_stream *s, audio_devices_t device) {
+    return OCOMMON(s)->set_device(OCOMMON(s), device);
+}
+static int out_set_parameters(struct audio_stream *s, const char *kv_pairs) {
+    return OCOMMON(s)->set_parameters(OCOMMON(s), kv_pairs);
+}
+static char *out_get_parameters(const struct audio_stream *s, const char *keys) {
+    return OCOMMON(s)->get_parameters(OCOMMON(s), keys);
+}
+static int out_add_audio_effect(const struct audio_stream *s, effect_handle_t effect) {
+    return OCOMMON(s)->add_audio_effect(OCOMMON(s), effect);
+}
+static int out_remove_audio_effect(const struct audio_stream *s, effect_handle_t effect) {
+    return OCOMMON(s)->remove_audio_effect(OCOMMON(s), effect);
+}
+static uint32_t out_get_latency(const struct audio_stream_out *s) {
+    return LOUT(s)->get_latency(LOUT(s));
+}
+static int out_set_volume(struct audio_stream_out *s, float left, float right) {
+    return LOUT(s)->set_volume ? LOUT(s)->set_volume(LOUT(s), left, right) : -ENOSYS;
+}
+static ssize_t out_write(struct audio_stream_out *s, const void *buffer, size_t bytes) {
+    return LOUT(s)->write(LOUT(s), buffer, bytes);
+}
+static int out_get_render_position(const struct audio_stream_out *s, uint32_t *dsp_frames) {
+    return LOUT(s)->get_render_position ? LOUT(s)->get_render_position(LOUT(s), dsp_frames)
+                                        : -ENOSYS;
+}
+static int out_get_next_write_timestamp(const struct audio_stream_out *s, int64_t *timestamp) {
+    return LOUT(s)->get_next_write_timestamp
+                   ? LOUT(s)->get_next_write_timestamp(LOUT(s), timestamp)
+                   : -ENOSYS;
+}
+static int out_pause(struct audio_stream_out *s) {
+    return LOUT(s)->pause(LOUT(s));
+}
+static int out_resume(struct audio_stream_out *s) {
+    return LOUT(s)->resume(LOUT(s));
+}
+static int out_drain(struct audio_stream_out *s, audio_drain_type_t type) {
+    return LOUT(s)->drain(LOUT(s), type);
+}
+static int out_flush(struct audio_stream_out *s) {
+    return LOUT(s)->flush(LOUT(s));
+}
+static int out_get_presentation_position(const struct audio_stream_out *s, uint64_t *frames,
+                                         struct timespec *timestamp) {
+    return LOUT(s)->get_presentation_position(LOUT(s), frames, timestamp);
+}
+
+/*
+ * The HIDL impl hands the callback cookie back to itself, so the blob can
+ * receive our wrapper's callback and cookie unchanged.
+ */
+static int out_set_callback(struct audio_stream_out *s, stream_callback_t callback,
+                            void *cookie) {
+    return LOUT(s)->set_callback(LOUT(s), callback, cookie);
+}
+
 static int open_output_stream(struct audio_hw_device *dev, audio_io_handle_t handle,
                               audio_devices_t devices, audio_output_flags_t flags,
                               struct audio_config *config, struct audio_stream_out **stream_out,
                               const char *address) {
-    return FWD(open_output_stream, handle, devices, flags, config, stream_out, address);
+    struct audio_stream_out *legacy = NULL;
+    struct wrapper_stream_out *w;
+    int ret;
+
+    ret = FWD(open_output_stream, handle, devices, flags, config, &legacy, address);
+    if (ret || !legacy) {
+        *stream_out = NULL;
+        return ret ? ret : -EINVAL;
+    }
+    w = calloc(1, sizeof(*w));
+    if (!w) {
+        L(dev)->close_output_stream(L(dev), legacy);
+        *stream_out = NULL;
+        return -ENOMEM;
+    }
+    w->legacy = legacy;
+    w->stream.common.get_sample_rate = out_get_sample_rate;
+    w->stream.common.set_sample_rate = out_set_sample_rate;
+    w->stream.common.get_buffer_size = out_get_buffer_size;
+    w->stream.common.get_channels = out_get_channels;
+    w->stream.common.get_format = out_get_format;
+    w->stream.common.set_format = out_set_format;
+    w->stream.common.standby = out_standby;
+    w->stream.common.dump = out_dump;
+    w->stream.common.get_device = out_get_device;
+    w->stream.common.set_device = out_set_device;
+    w->stream.common.set_parameters = out_set_parameters;
+    w->stream.common.get_parameters = out_get_parameters;
+    w->stream.common.add_audio_effect = out_add_audio_effect;
+    w->stream.common.remove_audio_effect = out_remove_audio_effect;
+    w->stream.get_latency = out_get_latency;
+    w->stream.set_volume = out_set_volume;
+    w->stream.write = out_write;
+    w->stream.get_render_position = out_get_render_position;
+    w->stream.get_next_write_timestamp = out_get_next_write_timestamp;
+    /* optional hooks: only expose the ones the blob filled in */
+    if (legacy->set_callback) w->stream.set_callback = out_set_callback;
+    if (legacy->pause) w->stream.pause = out_pause;
+    if (legacy->resume) w->stream.resume = out_resume;
+    if (legacy->drain) w->stream.drain = out_drain;
+    if (legacy->flush) w->stream.flush = out_flush;
+    if (legacy->get_presentation_position)
+        w->stream.get_presentation_position = out_get_presentation_position;
+    /* MMAP (O), metadata (P) and every later hook stay NULL */
+    *stream_out = &w->stream;
+    return 0;
 }
 static void close_output_stream(struct audio_hw_device *dev,
                                 struct audio_stream_out *stream_out) {
-    if (L(dev)->close_output_stream) L(dev)->close_output_stream(L(dev), stream_out);
+    if (!stream_out) return;
+    if (L(dev)->close_output_stream) L(dev)->close_output_stream(L(dev), LOUT(stream_out));
+    free(stream_out);
 }
 /*
  * Input stream wrapper. Only the hooks up to get_input_frames_lost exist in the

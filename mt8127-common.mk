@@ -23,7 +23,7 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml \
     frameworks/native/data/etc/android.hardware.wifi.direct.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.direct.xml \
     frameworks/native/data/etc/android.hardware.sensor.accelerometer.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.accelerometer.xml \
-	frameworks/native/data/etc/android.hardware.sensor.barometer.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.barometer.xml \
+    frameworks/native/data/etc/android.hardware.sensor.barometer.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.barometer.xml \
     frameworks/native/data/etc/android.hardware.sensor.compass.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.compass.xml \
     frameworks/native/data/etc/android.hardware.sensor.light.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.light.xml \
     frameworks/native/data/etc/android.hardware.sensor.gyroscope.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.gyroscope.xml \
@@ -36,8 +36,7 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.software.sip.voip.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.sip.voip.xml \
     frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth_le.xml
 
-# Init scripts, ueventd rules and fstab live on /vendor: on Q the root dir comes
-# from system.img, which a GSI replaces
+# Init scripts, ueventd rules and fstab (vendor is a directory on /system)
 PRODUCT_COPY_FILES += \
     $(DEVICE_COMMON)/rootdir/init.mt8127.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.mt8127.rc \
     $(DEVICE_COMMON)/rootdir/init.mt8127.usb.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.mt8127.usb.rc \
@@ -62,95 +61,129 @@ PRODUCT_COPY_FILES += \
     $(DEVICE_COMMON)/nvram/WIFI:$(TARGET_COPY_OUT_VENDOR)/etc/nvram/WIFI \
     $(DEVICE_COMMON)/nvram/WIFI_CUSTOM:$(TARGET_COPY_OUT_VENDOR)/etc/nvram/WIFI_CUSTOM
 
-# HIDL wrappers for the legacy HALs (see manifest.xml)
+# Audio: 7.1 HIDL wrapper around the Nougat MTK HAL. The service runs on
+# /dev/binder because the blob talks to NvRAMAgent (see audio/service.cpp).
 PRODUCT_PACKAGES += \
-    android.hardware.audio@2.0-impl \
-    android.hardware.audio.effect@2.0-impl \
+    android.hardware.audio.service.mt8127 \
+    android.hardware.audio@7.1-impl \
+    android.hardware.audio.effect@7.0-impl \
     audio.primary.mt8127 \
+    audio.r_submix.default \
+    audio.usb.default \
+    libalsautils \
+    libtinyalsa \
+    libtinycompress \
+    libtinyxml
+
+PRODUCT_COPY_FILES += \
+    $(DEVICE_COMMON)/audio/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/a2dp_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/a2dp_audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/usb_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/usb_audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/r_submix_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/r_submix_audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/audio_policy_volumes.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_volumes.xml \
+    frameworks/av/services/audiopolicy/config/default_volume_tables.xml:$(TARGET_COPY_OUT_VENDOR)/etc/default_volume_tables.xml
+
+# Bluetooth
+PRODUCT_PACKAGES += \
     android.hardware.bluetooth@1.0-impl \
-    android.hardware.bluetooth@1.0-service \
+    android.hardware.bluetooth@1.0-service
+
+# Camera: MTK HAL1 through the legacy provider (patches/frameworks_av, hardware_interfaces)
+PRODUCT_PACKAGES += \
     android.hardware.camera.provider@2.4-impl \
-    camera.device@1.0-impl \
+    android.hardware.camera.provider@2.4-service \
+    camera.device@1.0-impl
+
+# DRM
+PRODUCT_PACKAGES += \
+    android.hardware.drm@1.0-impl \
+    android.hardware.drm@1.0-service \
+    android.hardware.drm-service.clearkey
+
+# Gatekeeper: the blobs have none, use AOSP's software one
+PRODUCT_PACKAGES += \
+    android.hardware.gatekeeper@1.0-service.software
+
+# Graphics: the allocator and mapper stay passthrough (legacy Mali FB buffers
+# only work in the allocating process); the composer wraps HWC1 through
+# hwc2on1adapter and imports FB handles as unregistered clones.
+PRODUCT_PACKAGES += \
     android.hardware.graphics.allocator@2.0-impl \
     android.hardware.graphics.composer@2.1-service \
     android.hardware.graphics.mapper@2.0-impl \
-    android.hardware.keymaster@3.0-impl \
-    android.hardware.light@2.0-impl \
-    android.hardware.memtrack@1.0-impl \
-    android.hardware.drm@1.0-impl \
-    android.hardware.drm@1.0-service \
-    android.hardware.power@1.0-impl \
-    android.hardware.power@1.0-service \
-    android.hardware.sensors@1.0-impl \
+    libEGL_mali \
+    libion
 
-# ABI fixes for old binaries
+# Health
 PRODUCT_PACKAGES += \
-	libshim_libbinder \
-	libshim_liblog \
-	libshim_libwvm \
+    android.hardware.health@2.1-impl \
+    android.hardware.health@2.1-service
+
+# HIDL
+PRODUCT_ENFORCE_VINTF_MANIFEST_OVERRIDE := true
+
+# Keymaster (software)
+PRODUCT_PACKAGES += \
+    android.hardware.keymaster@4.1-service
+
+# Lights (/sys/class/leds/lcd-backlight)
+PRODUCT_PACKAGES += \
+    android.hardware.light-service.lineage
+
+# Sensors
+PRODUCT_PACKAGES += \
+    android.hardware.sensors@1.0-impl \
+    android.hardware.sensors@1.0-service
+
+# The sensors HAL reads /dev/input and the camera HAL keeps its calibration in
+# /data/nvram, which the stock service rcs don't grant
+PRODUCT_COPY_FILES += \
+    $(DEVICE_COMMON)/rootdir/sensors-override.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/sensors-override.rc \
+    $(DEVICE_COMMON)/rootdir/camera-provider-override.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/camera-provider-override.rc
+
+# Shims: ABI fixes for the Nougat blobs
+PRODUCT_PACKAGES += \
+    libshim_libbinder \
+    libshim_liblog \
+    libshim_libwvm \
     libshim_libcamera \
     libshim_gui \
     libshim_audio \
     libshim_sensor
 
-# Mali EGL front (see egl/egl_wrapper.c)
+# USB
 PRODUCT_PACKAGES += \
-    libEGL_mali
+    android.hardware.usb@1.3-service.basic
 
-# Audio
+# Vendor binder context manager (camera provider, composer)
 PRODUCT_PACKAGES += \
-	audio.a2dp.default \
-    audio.r_submix.default \
-    audio.usb.default \
-    audio_policy.stub \
-    libalsautils \
-    libaudio-resampler \
-    libtinyalsa \
-    libtinycompress \
-    libtinyxml
-    
-# Bluetooth
-PRODUCT_PACKAGES += \
-	bluetooth.default
-
-# Lights
-PRODUCT_PACKAGES += \
-    lights.mt8127
-
-# Graphics
-PRODUCT_PACKAGES += \
-    libion
-
-# Power
-PRODUCT_PACKAGES += \
-	power.default
-
-# network
-PRODUCT_PACKAGES += \
-    netd
-    
-# IPv6 tethering
-PRODUCT_PACKAGES += \
-    ebtables \
-    ethertypes
+    vndservicemanager
 
 # Wifi
 PRODUCT_PACKAGES += \
-    lib_driver_cmd_mt66xx \
-    libwifi-hal-mt66xx \
-    wifi_hal \
-    libwpa_client \
+    android.hardware.wifi@1.0-service.legacy \
     hostapd \
-    wpa_supplicant \
-    android.hardware.wifi@1.0-service
+    lib_driver_cmd_mt66xx \
+    libwpa_client \
+    wificond \
+    wpa_supplicant
+
+# Kernel 3.10: Pie cgroup and task profiles
+PRODUCT_COPY_FILES += \
+    system/core/libprocessgroup/profiles/cgroups_28.json:$(TARGET_COPY_OUT_VENDOR)/etc/cgroups.json \
+    system/core/libprocessgroup/profiles/task_profiles_28.json:$(TARGET_COPY_OUT_VENDOR)/etc/task_profiles.json
+
+# Two-stage init: first-stage init mounts /system from the ramdisk fstab
+PRODUCT_COPY_FILES += \
+    $(DEVICE_COMMON)/rootdir/fstab.mt8127:$(TARGET_COPY_OUT_RAMDISK)/fstab.mt8127
+
+$(call inherit-product, $(SRC_TARGET_DIR)/product/non_ab_device.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/product_launched_with_l_mr1.mk)
 
 WITH_EXFAT := true
 
-PRODUCT_BUILD_PROP_OVERRIDES += BUILD_UTC_DATE=0
-
-# Android Go (low-RAM) profile for the 1 GB ford: ro.config.low_ram, lmk tuning,
-# speed-profile system_server and a 128m/256m dalvik heap
-$(call inherit-product, build/target/product/go_defaults.mk)
+# Android Go (low-RAM) profile for the 1 GB ford
+$(call inherit-product, build/make/target/product/go_defaults.mk)
 
 # go_defaults only sets the heap limits; without these ART starts every heap at
 # 2m with 2m max free and 0.5 target utilization, so apps GC several times a
@@ -161,65 +194,14 @@ PRODUCT_PROPERTY_OVERRIDES += \
     dalvik.vm.heapminfree=512k \
     dalvik.vm.heapmaxfree=8m
 
-# call hwui memory config
 $(call inherit-product-if-exists, frameworks/native/build/phone-xxhdpi-2048-hwui-memory.mk)
+
+# Kernel 3.10 has no userfaultfd: ART uses the CC collector
+PRODUCT_ENABLE_UFFD_GC := false
+
+# No dm-verity: decompressed capexes on /data would be dropped by apexd
+PRODUCT_COMPRESSED_APEX := false
+OVERRIDE_PRODUCT_COMPRESSED_APEX := false
 
 # Get non-open-source specific aspects
 $(call inherit-product-if-exists, $(VENDOR_COMMON)/mt8127-common-vendor.mk)
-
-# Audio policy (Q no longer reads the legacy audio_policy.conf)
-PRODUCT_COPY_FILES += \
-    $(DEVICE_COMMON)/audio/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
-    frameworks/av/services/audiopolicy/config/a2dp_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/a2dp_audio_policy_configuration.xml \
-    frameworks/av/services/audiopolicy/config/usb_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/usb_audio_policy_configuration.xml \
-    frameworks/av/services/audiopolicy/config/r_submix_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/r_submix_audio_policy_configuration.xml \
-    frameworks/av/services/audiopolicy/config/audio_policy_volumes.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_volumes.xml \
-    frameworks/av/services/audiopolicy/config/default_volume_tables.xml:$(TARGET_COPY_OUT_VENDOR)/etc/default_volume_tables.xml
-
-# Q two-stage init: first-stage init only sees the boot ramdisk, so it needs
-# its own copy of the fstab to mount /system and /vendor
-PRODUCT_COPY_FILES += \
-    $(DEVICE_COMMON)/rootdir/fstab.mt8127:$(TARGET_COPY_OUT_RAMDISK)/fstab.mt8127
-
-# Libraries the same-process graphics HALs need in the sphal namespace (see sphal/README)
-PRODUCT_COPY_FILES += \
-    $(foreach f,$(notdir $(wildcard $(DEVICE_COMMON)/sphal/*.so)),$(DEVICE_COMMON)/sphal/$(f):$(TARGET_COPY_OUT_VENDOR)/lib/hw/$(f))
-PRODUCT_PACKAGES += libstdc++.vendor
-
-# Non-graphics HALs run as vendor services: their legacy HALs need libs (libmedia,
-# libsoftkeymasterdevice, VNDK-core interface libs) that the sphal namespace can't reach
-PRODUCT_PACKAGES += \
-    android.hardware.audio@2.0-service.mt8127 \
-    android.hardware.keymaster@3.0-service \
-    android.hardware.camera.provider@2.4-service \
-    android.hardware.light@2.0-service \
-    android.hardware.memtrack@1.0-service \
-    android.hardware.sensors@1.0-service
-
-# The sensors HAL reads /dev/input, which the stock service rc doesn't grant
-PRODUCT_COPY_FILES += \
-    $(DEVICE_COMMON)/rootdir/sensors-override.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/sensors-override.rc \
-    $(DEVICE_COMMON)/rootdir/camera-provider-override.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/camera-provider-override.rc
-
-# Nougat blobs: no gatekeeper/keymaster HAL (software fallbacks), so the
-# framework compatibility matrix check cannot pass
-PRODUCT_ENFORCE_VINTF_MANIFEST_OVERRIDE := false
-
-# R's gatekeeperd has no built-in software fallback anymore: without a
-# gatekeeper HAL no PIN, pattern or password can be enrolled. The blobs have
-# no gatekeeper, so use AOSP's software one (fixed key, survives reboots).
-# Needs the system/keymaster auth token size fix from patches/: without it the
-# software keymaster rejects every auth token, enrolling fails half way and the
-# leftover synthetic password crashes system_server on the next boot.
-PRODUCT_PACKAGES += \
-    android.hardware.gatekeeper@1.0-service.software
-
-# Health: R's BatteryService needs a vendor IHealth (system healthd no longer serves "backup")
-PRODUCT_PACKAGES += \
-    android.hardware.health@2.1-impl \
-    android.hardware.health@2.1-service
-
-# R no longer installs vndservicemanager by default; vendor binder clients
-# (camera provider, composer) need the /dev/vndbinder context manager
-PRODUCT_PACKAGES += \
-    vndservicemanager

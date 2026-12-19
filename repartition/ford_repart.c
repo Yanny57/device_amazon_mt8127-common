@@ -1,10 +1,12 @@
 /*
  * ford_repart: switch the Amazon Fire 7 (2015, "ford") eMMC between Amazon's
- * stock GPT layout and the treble layout LineageOS 18.1 needs.
+ * stock GPT layout, the treble layout LineageOS 18.1 needs and the bigsystem
+ * layout of LineageOS 24.0 (vendor lives in /system/vendor there).
  *
- *   stock   p11 system 1200 MiB, p12 cache 250 MiB, p13 userdata (rest)
- *   treble  p11 system 2048 MiB, p14 vendor 256 MiB, p12 cache 128 MiB,
- *           p13 userdata (rest)
+ *   stock      p11 system 1200 MiB, p12 cache 250 MiB, p13 userdata (rest)
+ *   treble     p11 system 2048 MiB, p14 vendor 256 MiB, p12 cache 128 MiB,
+ *              p13 userdata (rest)
+ *   bigsystem  p11 system 2304 MiB, p12 cache 128 MiB, p13 userdata (rest)
  *
  * Partitions p1-p10 (preloader data, LK, boot, recovery, TEE, ...) never move;
  * the tool refuses to touch a disk whose p1-p10 differ from ford's. Userdata
@@ -15,7 +17,8 @@
  * Changing the layout destroys cache and userdata (internal storage); the
  * TWRP zips format them afterwards.
  *
- * Usage: ford_repart [--device PATH] [--backup DIR] [--dry-run] status|treble|stock
+ * Usage: ford_repart [--device PATH] [--backup DIR] [--dry-run]
+ *                    status|stock|treble|bigsystem
  *
  * Copyright (C) 2026 The LineageOS Project
  * SPDX-License-Identifier: Apache-2.0
@@ -86,19 +89,26 @@ static const struct fixed_part kFixed[10] = {
 };
 
 #define SYSTEM_START 137984ull
-#define STOCK_SYSTEM (1200ull * MIB)
-#define STOCK_CACHE (250ull * MIB)
-#define TREBLE_SYSTEM (2048ull * MIB)
-#define TREBLE_VENDOR (256ull * MIB)
-#define TREBLE_CACHE (128ull * MIB)
+
+/* p11-p14 sizes in MiB; vendor 0 means no p14. Order matches enum layout. */
+struct layout_def {
+    const char *name;
+    uint64_t system, vendor, cache;
+};
+static const struct layout_def kLayouts[] = {
+    {"unknown", 0, 0, 0},
+    {"stock", 1200, 0, 250},
+    {"treble", 2048, 256, 128},
+    {"bigsystem", 2304, 0, 128},
+};
 
 /* Linux filesystem data */
 static const uint8_t kLinuxDataGuid[16] = {0xaf, 0x3d, 0xc6, 0x0f, 0x83, 0x84, 0x72, 0x47,
                                            0x8e, 0x79, 0x3d, 0x69, 0xd8, 0x47, 0x7d, 0xe4};
 
-enum layout { LAYOUT_UNKNOWN, LAYOUT_STOCK, LAYOUT_TREBLE };
+enum layout { LAYOUT_UNKNOWN, LAYOUT_STOCK, LAYOUT_TREBLE, LAYOUT_BIGSYSTEM, LAYOUT_COUNT };
 static const char *layout_name(enum layout l) {
-    return l == LAYOUT_STOCK ? "stock" : l == LAYOUT_TREBLE ? "treble" : "unknown";
+    return kLayouts[l].name;
 }
 
 struct disk {
@@ -243,19 +253,23 @@ static enum layout classify(const struct disk *d, int verbose) {
             return LAYOUT_UNKNOWN;
         }
 
-    uint64_t s = SYSTEM_START;
-    if (entry_empty(vnd) && sys->last_lba == s + STOCK_SYSTEM - 1 &&
-        cache->first_lba == s + STOCK_SYSTEM &&
-        cache->last_lba == s + STOCK_SYSTEM + STOCK_CACHE - 1 &&
-        data->first_lba == s + STOCK_SYSTEM + STOCK_CACHE)
-        return LAYOUT_STOCK;
-    s += TREBLE_SYSTEM;
-    if (!strcmp(n4, "vendor") && sys->last_lba == s - 1 && vnd->first_lba == s &&
-        vnd->last_lba == s + TREBLE_VENDOR - 1 && cache->first_lba == s + TREBLE_VENDOR &&
-        cache->last_lba == s + TREBLE_VENDOR + TREBLE_CACHE - 1 &&
-        data->first_lba == s + TREBLE_VENDOR + TREBLE_CACHE)
-        return LAYOUT_TREBLE;
-    if (verbose) fprintf(stderr, "E: p11-p14 match neither the stock nor the treble layout\n");
+    for (int l = LAYOUT_UNKNOWN + 1; l < LAYOUT_COUNT; l++) {
+        const struct layout_def *L = &kLayouts[l];
+        uint64_t s = SYSTEM_START + L->system * MIB; /* first sector after system */
+        if (sys->last_lba != s - 1) continue;
+        if (L->vendor) {
+            if (strcmp(n4, "vendor") || vnd->first_lba != s ||
+                vnd->last_lba != s + L->vendor * MIB - 1)
+                continue;
+            s += L->vendor * MIB;
+        } else if (!entry_empty(vnd)) {
+            continue;
+        }
+        if (cache->first_lba == s && cache->last_lba == s + L->cache * MIB - 1 &&
+            data->first_lba == s + L->cache * MIB)
+            return (enum layout)l;
+    }
+    if (verbose) fprintf(stderr, "E: p11-p14 match no known ford layout\n");
     return LAYOUT_UNKNOWN;
 }
 
@@ -288,27 +302,25 @@ static void random_guid(uint8_t g[16]) {
 static void build_layout(struct disk *d, enum layout target) {
     struct gpt_entry *sys = &d->ent[10], *cache = &d->ent[11], *data = &d->ent[12],
                      *vnd = &d->ent[13];
-    uint64_t s = SYSTEM_START;
-    if (target == LAYOUT_STOCK) {
-        sys->last_lba = s + STOCK_SYSTEM - 1;
-        cache->first_lba = s + STOCK_SYSTEM;
-        cache->last_lba = s + STOCK_SYSTEM + STOCK_CACHE - 1;
-        data->first_lba = s + STOCK_SYSTEM + STOCK_CACHE;
-        memset(vnd, 0, sizeof(*vnd));
-    } else {
-        sys->last_lba = s + TREBLE_SYSTEM - 1;
+    const struct layout_def *L = &kLayouts[target];
+    uint64_t s = SYSTEM_START + L->system * MIB;
+    sys->last_lba = s - 1;
+    if (L->vendor) {
         if (entry_empty(vnd)) {
             memcpy(vnd->type_guid, kLinuxDataGuid, 16);
             random_guid(vnd->unique_guid);
             vnd->attributes = 0;
             set_entry_name(vnd, "vendor");
         }
-        vnd->first_lba = s + TREBLE_SYSTEM;
-        vnd->last_lba = s + TREBLE_SYSTEM + TREBLE_VENDOR - 1;
-        cache->first_lba = s + TREBLE_SYSTEM + TREBLE_VENDOR;
-        cache->last_lba = s + TREBLE_SYSTEM + TREBLE_VENDOR + TREBLE_CACHE - 1;
-        data->first_lba = cache->last_lba + 1;
+        vnd->first_lba = s;
+        vnd->last_lba = s + L->vendor * MIB - 1;
+        s += L->vendor * MIB;
+    } else {
+        memset(vnd, 0, sizeof(*vnd));
     }
+    cache->first_lba = s;
+    cache->last_lba = s + L->cache * MIB - 1;
+    data->first_lba = s + L->cache * MIB;
     data->last_lba = d->hdr.last_usable;
 }
 
@@ -389,7 +401,8 @@ static int verify_backup(struct disk *d) {
 
 static void usage(void) {
     fprintf(stderr,
-            "usage: ford_repart [--device PATH] [--backup DIR] [--dry-run] status|treble|stock\n");
+            "usage: ford_repart [--device PATH] [--backup DIR] [--dry-run]\n"
+            "                   status|stock|treble|bigsystem\n");
 }
 
 int main(int argc, char **argv) {
@@ -405,18 +418,18 @@ int main(int argc, char **argv) {
             return 2;
         }
     }
-    enum layout target;
+    enum layout target = LAYOUT_COUNT;
     if (!cmd) {
         usage();
         return 2;
     } else if (!strcmp(cmd, "status")) {
         target = LAYOUT_UNKNOWN;
         dry_run = 1;
-    } else if (!strcmp(cmd, "treble")) {
-        target = LAYOUT_TREBLE;
-    } else if (!strcmp(cmd, "stock")) {
-        target = LAYOUT_STOCK;
     } else {
+        for (int l = LAYOUT_UNKNOWN + 1; l < LAYOUT_COUNT; l++)
+            if (!strcmp(cmd, kLayouts[l].name)) target = (enum layout)l;
+    }
+    if (target == LAYOUT_COUNT) {
         usage();
         return 2;
     }

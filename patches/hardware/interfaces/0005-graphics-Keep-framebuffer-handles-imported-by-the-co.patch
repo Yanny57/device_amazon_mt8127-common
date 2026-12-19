@@ -1,4 +1,4 @@
-From c400758f5579cb4faa1946403a05ba717d1fa54c Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Yanny57 <duke57883@outlook.com>
 Date: Tue, 10 Nov 2026 23:45:13 -0500
 Subject: [PATCH 5/8] graphics: Keep framebuffer handles imported by the
@@ -18,11 +18,11 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Change-Id: I263d527c20540f29ae4953c793682f9116270bec
 ---
  .../mapper-passthrough/2.0/Gralloc0Hal.h      | 55 ++++++++++++++-----
- .../mapper-passthrough/2.0/GrallocLoader.h    | 18 ++++--
- 2 files changed, 56 insertions(+), 17 deletions(-)
+ .../mapper-passthrough/2.0/GrallocLoader.h    | 16 ++++--
+ 2 files changed, 54 insertions(+), 17 deletions(-)
 
 diff --git a/graphics/mapper/2.0/utils/passthrough/include/mapper-passthrough/2.0/Gralloc0Hal.h b/graphics/mapper/2.0/utils/passthrough/include/mapper-passthrough/2.0/Gralloc0Hal.h
-index 331bd3d..55459c3 100644
+index 331bd3d3..55459c3c 100644
 --- a/graphics/mapper/2.0/utils/passthrough/include/mapper-passthrough/2.0/Gralloc0Hal.h
 +++ b/graphics/mapper/2.0/utils/passthrough/include/mapper-passthrough/2.0/Gralloc0Hal.h
 @@ -20,6 +20,7 @@
@@ -115,7 +115,7 @@ index 331bd3d..55459c3 100644
      virtual uint64_t getValidBufferUsageMask() const {
          return BufferUsage::CPU_READ_MASK | BufferUsage::CPU_WRITE_MASK | BufferUsage::GPU_TEXTURE |
 diff --git a/graphics/mapper/2.0/utils/passthrough/include/mapper-passthrough/2.0/GrallocLoader.h b/graphics/mapper/2.0/utils/passthrough/include/mapper-passthrough/2.0/GrallocLoader.h
-index 85a91c3..b4b688a 100644
+index f2e00643..863aca70 100644
 --- a/graphics/mapper/2.0/utils/passthrough/include/mapper-passthrough/2.0/GrallocLoader.h
 +++ b/graphics/mapper/2.0/utils/passthrough/include/mapper-passthrough/2.0/GrallocLoader.h
 @@ -22,7 +22,7 @@
@@ -127,9 +127,9 @@ index 85a91c3..b4b688a 100644
  
  #include <hardware/gralloc.h>
  #include <hardware/hardware.h>
-@@ -56,16 +56,26 @@ class GrallocImportedBufferPool {
-         return *singleton;
-     }
+@@ -58,12 +58,20 @@ class GrallocImportedBufferPool {
+ 
+     std::mutex* getMutex() { return &mMutex; }
  
 +    // Imported handles are counted: legacy framebuffer handles are imported
 +    // as is (see Gralloc0Hal), so the same handle can be imported more than once.
@@ -140,23 +140,17 @@ index 85a91c3..b4b688a 100644
 +        return bufferHandle;
      }
  
-     native_handle_t* remove(void* buffer) {
-         auto bufferHandle = static_cast<native_handle_t*>(buffer);
- 
-         std::lock_guard<std::mutex> lock(mMutex);
--        return mBufferHandles.erase(bufferHandle) == 1 ? bufferHandle : nullptr;
+-    void removeLocked(native_handle* bufferHandle) { mBufferHandles.erase(bufferHandle); }
++    void removeLocked(native_handle* bufferHandle) {
 +        auto it = mBufferHandles.find(bufferHandle);
-+        if (it == mBufferHandles.end()) {
-+            return nullptr;
-+        }
-+        if (--it->second == 0) {
++        if (it != mBufferHandles.end() && --it->second == 0) {
 +            mBufferHandles.erase(it);
 +        }
-+        return bufferHandle;
-     }
++    }
  
      native_handle_t* get(void* buffer) {
-@@ -84,7 +94,7 @@ class GrallocImportedBufferPool {
+         auto bufferHandle = static_cast<native_handle_t*>(buffer);
+@@ -81,7 +89,7 @@ class GrallocImportedBufferPool {
  
     private:
      std::mutex mMutex;
@@ -165,3 +159,6 @@ index 85a91c3..b4b688a 100644
  };
  
  // Inherit from V2_*::hal::Mapper and override imported buffer management functions
+-- 
+2.55.0
+

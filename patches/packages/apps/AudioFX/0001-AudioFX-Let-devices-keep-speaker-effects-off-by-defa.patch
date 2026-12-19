@@ -1,4 +1,4 @@
-From b97f8b179776bb381995657bd10966ef9490956e Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Yanny57 <duke57883@outlook.com>
 Date: Thu, 12 Nov 2026 19:24:14 -0500
 Subject: [PATCH] AudioFX: Let devices keep speaker effects off by default
@@ -46,16 +46,19 @@ index 0000000..7b81a12
 +    <bool name="config_speakerEffectsEnabledByDefault">true</bool>
 +</resources>
 diff --git a/src/org/lineageos/audiofx/service/DevicePreferenceManager.java b/src/org/lineageos/audiofx/service/DevicePreferenceManager.java
-index 173e46e..7b9a756 100644
+index 3af8a69..a998fa1 100644
 --- a/src/org/lineageos/audiofx/service/DevicePreferenceManager.java
 +++ b/src/org/lineageos/audiofx/service/DevicePreferenceManager.java
-@@ -300,7 +300,8 @@ public class DevicePreferenceManager
+@@ -253,7 +253,8 @@ public class DevicePreferenceManager
          int idx = findInList(smallSpeakers, presetNames);
          if (idx >= 0) {
              speakerPrefs.edit()
--                .putBoolean(DEVICE_AUDIOFX_GLOBAL_ENABLE, true)
-+                .putBoolean(DEVICE_AUDIOFX_GLOBAL_ENABLE, mContext.getResources().getBoolean(
-+                        R.bool.config_speakerEffectsEnabledByDefault))
-                 .putString(DEVICE_AUDIOFX_EQ_PRESET, String.valueOf(idx))
-                 .commit();
+-                    .putBoolean(DEVICE_AUDIOFX_GLOBAL_ENABLE, true)
++                    .putBoolean(DEVICE_AUDIOFX_GLOBAL_ENABLE, mContext.getResources().getBoolean(
++                            R.bool.config_speakerEffectsEnabledByDefault))
+                     .putString(DEVICE_AUDIOFX_EQ_PRESET, String.valueOf(idx))
+                     .apply();
          }
+-- 
+2.55.0
+

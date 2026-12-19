@@ -2,7 +2,7 @@
 # Build the TWRP repartition zips for ford.
 #   1. m ford_repart          (from the top of the source tree, after lunch)
 #   2. device/amazon/mt8127-common/repartition/mkzips.sh [OUTDIR]
-# Produces ford-repartition-treble-<date>.zip and ford-repartition-stock-<date>.zip.
+# Produces ford-repartition-{bigsystem,treble,stock}-<date>.zip.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOP=$(cd "$HERE/../../../.." && pwd)
@@ -13,7 +13,7 @@ BIN=$(find "$TOP/out/target/product/ford" "$TOP/out/soong/.intermediates/device/
 file "$BIN" | grep -q "ARM.*statically linked" || { echo "$BIN is not a static ARM binary" >&2; exit 1; }
 
 DATE=$(date +%Y%m%d)
-for target in treble stock; do
+for target in bigsystem treble stock; do
     W=$(mktemp -d)
     cp -r "$HERE/zip/META-INF" "$W/"
     cp "$BIN" "$W/ford_repart"

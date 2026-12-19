@@ -1,0 +1,41 @@
+// MediaTek mt66xx vendor wifi HAL. frameworks/opt/net/wifi/libwifi_hal pulls
+// it into libwifi-hal through the "libwifi-hal-mediatek" defaults when
+// BOARD_WLAN_DEVICE is MediaTek.
+
+cc_library_static {
+    name: "libwifi-hal-mt66xx",
+    vendor: true,
+    owner: "mtk",
+    srcs: [
+        "wifi_hal.cpp",
+        "rtt.cpp",
+        "common.cpp",
+        "cpp_bindings.cpp",
+        "gscan.cpp",
+        "wifi_offload.cpp",
+    ],
+    cflags: [
+        "-Wno-unused-parameter",
+        "-Wno-int-to-pointer-cast",
+        "-Wno-parentheses",
+        "-Wno-unused-variable",
+        "-Wno-unused-function",
+    ],
+    cppflags: ["-Wno-conversion-null"],
+    include_dirs: [
+        "hardware/libhardware_legacy/include/hardware_legacy",
+        "external/wpa_supplicant_8/src/drivers",
+    ],
+    header_libs: [
+        "libcutils_headers",
+        "libhardware_legacy_headers",
+        "liblog_headers",
+        "libutils_headers",
+    ],
+    shared_libs: ["libnl"],
+}
+
+cc_defaults {
+    name: "libwifi-hal-mediatek",
+    whole_static_libs: ["libwifi-hal-mt66xx"],
+}

@@ -1,4 +1,4 @@
-From 85a42f4e087b15f5ef4a4c22b09208d6f3dac871 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Yanny57 <duke57883@outlook.com>
 Date: Thu, 12 Nov 2026 19:24:05 -0500
 Subject: [PATCH 5/5] CameraHardwareInterface: Survive a dead camera provider
@@ -17,7 +17,7 @@ Change-Id: I1b5be8a776a4c0675b217a66f2b5bec7360a0a93
  1 file changed, 54 insertions(+), 37 deletions(-)
 
 diff --git a/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp b/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp
-index 61cada6..647e34b 100644
+index 0048f1e..a092907 100644
 --- a/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp
 +++ b/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp
 @@ -26,11 +26,38 @@ using namespace hardware::camera::device::V1_0;
@@ -53,14 +53,14 @@ index 61cada6..647e34b 100644
 +
  CameraHardwareInterface::~CameraHardwareInterface()
  {
-     ALOGI("Destroying camera %s", mName.string());
+     ALOGI("Destroying camera %s", mName.c_str());
      if (mHidlDevice != nullptr) {
 -        mHidlDevice->close();
 +        hidlCheck(mHidlDevice->close(), __FUNCTION__);
          mHidlDevice.clear();
          cleanupCirculatingBuffers();
      }
-@@ -481,8 +508,7 @@ status_t CameraHardwareInterface::setPreviewWindow(const sp<ANativeWindow>& buf)
+@@ -460,8 +487,7 @@ status_t CameraHardwareInterface::setPreviewWindow(const sp<ANativeWindow>& buf)
                  setPreviewTransform(mPreviewTransform);
              }
          }
@@ -70,36 +70,36 @@ index 61cada6..647e34b 100644
      }
      return INVALID_OPERATION;
  }
-@@ -506,7 +532,7 @@ void CameraHardwareInterface::enableMsgType(int32_t msgType)
+@@ -485,7 +511,7 @@ void CameraHardwareInterface::enableMsgType(int32_t msgType)
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        mHidlDevice->enableMsgType(msgType);
 +        hidlCheck(mHidlDevice->enableMsgType(msgType), __FUNCTION__);
      }
  }
  
-@@ -514,7 +540,7 @@ void CameraHardwareInterface::disableMsgType(int32_t msgType)
+@@ -493,7 +519,7 @@ void CameraHardwareInterface::disableMsgType(int32_t msgType)
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        mHidlDevice->disableMsgType(msgType);
 +        hidlCheck(mHidlDevice->disableMsgType(msgType), __FUNCTION__);
      }
  }
  
-@@ -522,7 +548,7 @@ int CameraHardwareInterface::msgTypeEnabled(int32_t msgType)
+@@ -501,7 +527,7 @@ int CameraHardwareInterface::msgTypeEnabled(int32_t msgType)
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        return mHidlDevice->msgTypeEnabled(msgType);
 +        return hidlValue<bool>(mHidlDevice->msgTypeEnabled(msgType), false, __FUNCTION__);
      }
      return false;
  }
-@@ -531,8 +557,7 @@ status_t CameraHardwareInterface::startPreview()
+@@ -510,8 +536,7 @@ status_t CameraHardwareInterface::startPreview()
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        return CameraProviderManager::mapToStatusT(
 -                mHidlDevice->startPreview());
@@ -107,27 +107,27 @@ index 61cada6..647e34b 100644
      }
      return INVALID_OPERATION;
  }
-@@ -541,7 +566,7 @@ void CameraHardwareInterface::stopPreview()
+@@ -520,7 +545,7 @@ void CameraHardwareInterface::stopPreview()
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        mHidlDevice->stopPreview();
 +        hidlCheck(mHidlDevice->stopPreview(), __FUNCTION__);
      }
  }
  
-@@ -549,7 +574,7 @@ int CameraHardwareInterface::previewEnabled()
+@@ -528,7 +553,7 @@ int CameraHardwareInterface::previewEnabled()
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        return mHidlDevice->previewEnabled();
 +        return hidlValue<bool>(mHidlDevice->previewEnabled(), false, __FUNCTION__);
      }
      return false;
  }
-@@ -558,8 +583,7 @@ status_t CameraHardwareInterface::storeMetaDataInBuffers(int enable)
+@@ -537,8 +562,7 @@ status_t CameraHardwareInterface::storeMetaDataInBuffers(int enable)
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        return CameraProviderManager::mapToStatusT(
 -                mHidlDevice->storeMetaDataInBuffers(enable));
@@ -135,9 +135,9 @@ index 61cada6..647e34b 100644
      }
      return enable ? INVALID_OPERATION: OK;
  }
-@@ -568,8 +592,7 @@ status_t CameraHardwareInterface::startRecording()
+@@ -547,8 +571,7 @@ status_t CameraHardwareInterface::startRecording()
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        return CameraProviderManager::mapToStatusT(
 -                mHidlDevice->startRecording());
@@ -145,25 +145,25 @@ index 61cada6..647e34b 100644
      }
      return INVALID_OPERATION;
  }
-@@ -581,7 +604,7 @@ void CameraHardwareInterface::stopRecording()
+@@ -560,7 +583,7 @@ void CameraHardwareInterface::stopRecording()
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        mHidlDevice->stopRecording();
 +        hidlCheck(mHidlDevice->stopRecording(), __FUNCTION__);
      }
  }
  
-@@ -592,7 +615,7 @@ int CameraHardwareInterface::recordingEnabled()
+@@ -571,7 +594,7 @@ int CameraHardwareInterface::recordingEnabled()
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        return mHidlDevice->recordingEnabled();
 +        return hidlValue<bool>(mHidlDevice->recordingEnabled(), false, __FUNCTION__);
      }
      return false;
  }
-@@ -616,14 +639,14 @@ void CameraHardwareInterface::releaseRecordingFrame(const sp<IMemory>& mem)
+@@ -595,14 +618,14 @@ void CameraHardwareInterface::releaseRecordingFrame(const sp<IMemory>& mem)
                  // Caching the handle here because md->pHandle will be subject to HAL's edit
                  native_handle_t* nh = md->pHandle;
                  hidl_handle frame = nh;
@@ -181,7 +181,7 @@ index 61cada6..647e34b 100644
          }
      }
  }
-@@ -658,7 +681,7 @@ void CameraHardwareInterface::releaseRecordingFrameBatch(const std::vector<sp<IM
+@@ -637,7 +660,7 @@ void CameraHardwareInterface::releaseRecordingFrameBatch(const std::vector<sp<IM
          }
      }
  
@@ -190,9 +190,9 @@ index 61cada6..647e34b 100644
  
      for (auto& msg : msgs) {
          native_handle_t* nh = const_cast<native_handle_t*>(msg.frameData.getNativeHandle());
-@@ -671,8 +694,7 @@ status_t CameraHardwareInterface::autoFocus()
+@@ -650,8 +673,7 @@ status_t CameraHardwareInterface::autoFocus()
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        return CameraProviderManager::mapToStatusT(
 -                mHidlDevice->autoFocus());
@@ -200,9 +200,9 @@ index 61cada6..647e34b 100644
      }
      return INVALID_OPERATION;
  }
-@@ -681,8 +703,7 @@ status_t CameraHardwareInterface::cancelAutoFocus()
+@@ -660,8 +682,7 @@ status_t CameraHardwareInterface::cancelAutoFocus()
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        return CameraProviderManager::mapToStatusT(
 -                mHidlDevice->cancelAutoFocus());
@@ -210,9 +210,9 @@ index 61cada6..647e34b 100644
      }
      return INVALID_OPERATION;
  }
-@@ -691,8 +712,7 @@ status_t CameraHardwareInterface::takePicture()
+@@ -670,8 +691,7 @@ status_t CameraHardwareInterface::takePicture()
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        return CameraProviderManager::mapToStatusT(
 -                mHidlDevice->takePicture());
@@ -220,9 +220,9 @@ index 61cada6..647e34b 100644
      }
      return INVALID_OPERATION;
  }
-@@ -701,8 +721,7 @@ status_t CameraHardwareInterface::cancelPicture()
+@@ -680,8 +700,7 @@ status_t CameraHardwareInterface::cancelPicture()
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        return CameraProviderManager::mapToStatusT(
 -                mHidlDevice->cancelPicture());
@@ -230,17 +230,17 @@ index 61cada6..647e34b 100644
      }
      return INVALID_OPERATION;
  }
-@@ -711,8 +730,7 @@ status_t CameraHardwareInterface::setParameters(const CameraParameters &params)
+@@ -690,8 +709,7 @@ status_t CameraHardwareInterface::setParameters(const CameraParameters &params)
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        return CameraProviderManager::mapToStatusT(
--                mHidlDevice->setParameters(params.flatten().string()));
-+        return hidlStatus(mHidlDevice->setParameters(params.flatten().string()), __FUNCTION__);
+-                mHidlDevice->setParameters(params.flatten().c_str()));
++        return hidlStatus(mHidlDevice->setParameters(params.flatten().c_str()), __FUNCTION__);
      }
      return INVALID_OPERATION;
  }
-@@ -723,10 +741,10 @@ CameraParameters CameraHardwareInterface::getParameters() const
+@@ -702,10 +720,10 @@ CameraParameters CameraHardwareInterface::getParameters() const
      CameraParameters parms;
      if (CC_LIKELY(mHidlDevice != nullptr)) {
          hardware::hidl_string outParam;
@@ -253,9 +253,9 @@ index 61cada6..647e34b 100644
          String8 tmp(outParam.c_str());
          parms.unflatten(tmp);
      }
-@@ -737,8 +755,7 @@ status_t CameraHardwareInterface::sendCommand(int32_t cmd, int32_t arg1, int32_t
+@@ -716,8 +734,7 @@ status_t CameraHardwareInterface::sendCommand(int32_t cmd, int32_t arg1, int32_t
  {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        return CameraProviderManager::mapToStatusT(
 -                mHidlDevice->sendCommand((CommandType) cmd, arg1, arg2));
@@ -263,16 +263,16 @@ index 61cada6..647e34b 100644
      }
      return INVALID_OPERATION;
  }
-@@ -750,7 +767,7 @@ status_t CameraHardwareInterface::sendCommand(int32_t cmd, int32_t arg1, int32_t
+@@ -729,7 +746,7 @@ status_t CameraHardwareInterface::sendCommand(int32_t cmd, int32_t arg1, int32_t
  void CameraHardwareInterface::release() {
-     ALOGV("%s(%s)", __FUNCTION__, mName.string());
+     ALOGV("%s(%s)", __FUNCTION__, mName.c_str());
      if (CC_LIKELY(mHidlDevice != nullptr)) {
 -        mHidlDevice->close();
 +        hidlCheck(mHidlDevice->close(), __FUNCTION__);
          mHidlDevice.clear();
      }
  }
-@@ -764,9 +781,9 @@ status_t CameraHardwareInterface::dump(int fd, const Vector<String16>& /*args*/)
+@@ -743,9 +760,9 @@ status_t CameraHardwareInterface::dump(int fd, const Vector<String16>& /*args*/)
      if (CC_LIKELY(mHidlDevice != nullptr)) {
          native_handle_t* handle = native_handle_create(1,0);
          handle->data[0] = fd;
@@ -284,3 +284,6 @@ index 61cada6..647e34b 100644
      }
      return OK; // It's fine if the HAL doesn't implement dump()
  }
+-- 
+2.55.0
+

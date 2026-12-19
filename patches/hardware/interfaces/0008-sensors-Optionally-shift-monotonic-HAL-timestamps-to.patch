@@ -1,4 +1,4 @@
-From 83346c1071dc1db405f423065ba673ce9fd350b6 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Yanny57 <duke57883@outlook.com>
 Date: Wed, 11 Nov 2026 15:49:11 -0500
 Subject: [PATCH 8/8] sensors: Optionally shift monotonic HAL timestamps to
@@ -18,7 +18,7 @@ Change-Id: I018075ca618524c34b5fed6a3ddc28340a0d069c
  1 file changed, 20 insertions(+)
 
 diff --git a/sensors/1.0/default/Sensors.cpp b/sensors/1.0/default/Sensors.cpp
-index 16f5e51..99c4b39 100644
+index 16f5e516..99c4b395 100644
 --- a/sensors/1.0/default/Sensors.cpp
 +++ b/sensors/1.0/default/Sensors.cpp
 @@ -19,6 +19,9 @@
@@ -55,3 +55,6 @@ index 16f5e51..99c4b39 100644
      out.resize(count);
      convertFromSensorEvents(err, data.get(), &out);
  
+-- 
+2.55.0
+

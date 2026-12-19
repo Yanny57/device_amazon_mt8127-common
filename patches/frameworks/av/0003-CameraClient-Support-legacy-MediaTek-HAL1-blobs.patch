@@ -1,4 +1,4 @@
-From f606286e75d4eb3ea0327ab43b418f7393121cf1 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Yanny57 <duke57883@outlook.com>
 Date: Thu, 12 Nov 2026 18:35:35 -0500
 Subject: [PATCH 3/5] CameraClient: Support legacy MediaTek HAL1 blobs
@@ -22,7 +22,7 @@ Change-Id: Ic8f9cb3a2e585fe9a2e97f099444f563838318a7
  1 file changed, 73 insertions(+), 5 deletions(-)
 
 diff --git a/services/camera/libcameraservice/api1/CameraClient.cpp b/services/camera/libcameraservice/api1/CameraClient.cpp
-index 43da23e..dafcb97 100644
+index 4bfb976..68e201a 100644
 --- a/services/camera/libcameraservice/api1/CameraClient.cpp
 +++ b/services/camera/libcameraservice/api1/CameraClient.cpp
 @@ -19,6 +19,7 @@
@@ -43,9 +43,9 @@ index 43da23e..dafcb97 100644
 +static constexpr uint32_t kMtkExtDataCompressedImage = 0x10;
 +
  CameraClient::CameraClient(const sp<CameraService>& cameraService,
-         const sp<hardware::ICameraClient>& cameraClient,
-         const String16& clientPackageName, const std::unique_ptr<String16>& clientFeatureId,
-@@ -596,10 +602,14 @@ void CameraClient::releaseRecordingFrameHandleBatch(const std::vector<native_han
+                             const sp<hardware::ICameraClient>& cameraClient,
+                             std::shared_ptr<CameraServiceProxyWrapper> cameraServiceProxyWrapper,
+@@ -613,10 +619,14 @@ void CameraClient::releaseRecordingFrameHandleBatch(const std::vector<native_han
  
  status_t CameraClient::setVideoBufferMode(int32_t videoBufferMode) {
      LOG1("setVideoBufferMode: %d", videoBufferMode);
@@ -63,7 +63,7 @@ index 43da23e..dafcb97 100644
      } else if (videoBufferMode != VIDEO_BUFFER_MODE_DATA_CALLBACK_YUV) {
          ALOGE("%s: %d: videoBufferMode %d is not supported.", __FUNCTION__, __LINE__,
                  videoBufferMode);
-@@ -611,7 +621,7 @@ status_t CameraClient::setVideoBufferMode(int32_t videoBufferMode) {
+@@ -628,7 +638,7 @@ status_t CameraClient::setVideoBufferMode(int32_t videoBufferMode) {
          return UNKNOWN_ERROR;
      }
  
@@ -72,7 +72,7 @@ index 43da23e..dafcb97 100644
  }
  
  bool CameraClient::previewEnabled() {
-@@ -852,6 +862,13 @@ void CameraClient::notifyCallback(int32_t msgType, int32_t ext1,
+@@ -869,6 +879,13 @@ void CameraClient::notifyCallback(int32_t msgType, int32_t ext1,
      sp<CameraClient> client = getClientFromCookie(user);
      if (client.get() == nullptr) return;
  
@@ -86,7 +86,7 @@ index 43da23e..dafcb97 100644
      if (!client->lockIfMessageWanted(msgType)) return;
  
      switch (msgType) {
-@@ -865,13 +882,64 @@ void CameraClient::notifyCallback(int32_t msgType, int32_t ext1,
+@@ -882,13 +899,64 @@ void CameraClient::notifyCallback(int32_t msgType, int32_t ext1,
      }
  }
  
@@ -152,3 +152,6 @@ index 43da23e..dafcb97 100644
      if (!client->lockIfMessageWanted(msgType)) return;
      if (dataPtr == 0 && metadata == NULL) {
          ALOGE("Null data returned in data callback");
+-- 
+2.55.0
+

@@ -2,9 +2,11 @@
 #
 # Fire 7 (2015, ford) repartition zip for TWRP.
 #
-#   treble: system 2048 MiB + vendor 256 MiB (p14) + cache 128 MiB + userdata
-#           (LineageOS 18.1 and other builds with a /vendor partition)
-#   stock:  Amazon's layout, system 1200 MiB + cache 250 MiB + userdata
+#   bigsystem: system 2304 MiB + cache 128 MiB + userdata, no vendor partition
+#              (LineageOS 24.0, which keeps vendor in /system/vendor)
+#   treble:    system 2048 MiB + vendor 256 MiB (p14) + cache 128 MiB + userdata
+#              (LineageOS 18.1 and other builds with a /vendor partition)
+#   stock:     Amazon's layout, system 1200 MiB + cache 250 MiB + userdata
 #
 # Only the GPT is rewritten (p1-p10: preloader data, LK, boot, recovery and
 # TEE never move, so TWRP keeps working). Changing the layout ERASES system,
@@ -67,7 +69,7 @@ run_tool() {
 
 run_tool status
 status_rc=$?
-[ $status_rc -eq 0 ] || abort "unknown partition table: this is not a stock or treble ford layout"
+[ $status_rc -eq 0 ] || abort "unknown partition table: not a stock, treble or bigsystem ford layout"
 current=$(sed -n 's/^layout: //p' "$TMP/log")
 
 part() { echo "$DISK"p"$1"; }
@@ -150,7 +152,7 @@ if [ "$current" = "$TARGET" ]; then
     repaired=0
     for p in "12 cache -a /cache" "14 vendor -a /vendor"; do
         set -- $p
-        [ "$TARGET" = stock ] && [ "$1" = 14 ] && continue
+        [ "$TARGET" != treble ] && [ "$1" = 14 ] && continue
         if ! has_fs "$(part "$1")"; then
             ui_print "  $2 has no filesystem, formatting it"
             format_part "$@"
@@ -205,9 +207,9 @@ else
     ui_print "old one. Reboot to recovery (Reboot > Recovery) and flash"
     ui_print "this zip again: it will format the new partitions."
 fi
-if [ "$TARGET" = treble ]; then
-    ui_print "Then flash LineageOS 18.1 (or another treble build)."
-else
-    ui_print "Then flash a ROM made for the stock layout."
-fi
+case "$TARGET" in
+    bigsystem) ui_print "Then flash LineageOS 24.0 (or another bigsystem build)." ;;
+    treble)    ui_print "Then flash LineageOS 18.1 (or another treble build)." ;;
+    *)         ui_print "Then flash a ROM made for the stock layout." ;;
+esac
 exit 0

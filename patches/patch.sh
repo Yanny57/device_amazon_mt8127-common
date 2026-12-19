@@ -1,16 +1,13 @@
 #!/bin/bash
-# Apply the mt8127 platform patches for LineageOS 18.1.
-# Run from the top of the source tree after `repo sync`.
+# Apply the mt8127 platform patches for LineageOS 24.0.
+# Run from the top of the source tree after `repo sync`, after the Galaxy S2
+# LOS 24.0 platform patches (galaxys2-patches) are applied.
 ROOT="${PWD}"
 DEVICE_DIR="device/amazon/mt8127-common"
 REPOSITORIES=(
     'frameworks/av'
     'hardware/interfaces'
     'packages/apps/AudioFX'
-    'packages/modules/NetworkStack'
-    'system/bt'
-    'system/keymaster'
-    'system/libhidl'
 )
 
 for repository in "${REPOSITORIES[@]}"; do
