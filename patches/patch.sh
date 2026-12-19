@@ -10,6 +10,7 @@ REPOSITORIES=(
     'hardware/interfaces'
     'device/lineage/sepolicy'
     'packages/apps/AudioFX'
+    'packages/modules/Bluetooth'
     'system/vold'
 )
 
