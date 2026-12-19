@@ -18,7 +18,7 @@ include $(BUILD_SHARED_LIBRARY)
 
 
 include $(CLEAR_VARS)
-LOCAL_SRC_FILES := shim_camera.cpp shim_omx.cpp
+LOCAL_SRC_FILES := shim_camera.cpp shim_omx.cpp shim_propertymap.cpp
 LOCAL_SHARED_LIBRARIES := libui liblog libcutils libbinder libutils libshim_sensor
 LOCAL_HEADER_LIBRARIES := libhardware_headers
 LOCAL_ALLOW_UNDEFINED_SYMBOLS := true

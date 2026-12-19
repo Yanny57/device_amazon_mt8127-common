@@ -1,0 +1,18 @@
+// Source replacement for the Nougat libnvramagentclient blob. The blob keeps
+// android::Parcel on the stack in 48-byte slots, A17's Parcel is larger, so
+// the blob smashes its own stack (audio HAL SIGSEGV in ~Parcel).
+cc_library_shared {
+    name: "libnvramagentclient",
+    vendor: true,
+    srcs: ["NvRAMAgentClient.cpp"],
+    shared_libs: [
+        "libbinder",
+        "liblog",
+        "libutils",
+    ],
+    cflags: [
+        "-Wall",
+        "-Werror",
+        "-Wno-deprecated-declarations",
+    ],
+}

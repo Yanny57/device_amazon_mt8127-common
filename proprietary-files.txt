@@ -163,7 +163,7 @@ lib/libnvram_daemon_callback.so
 lib/libnvram_platform.so
 lib/libnvram_sec.so
 lib/libnvram.so
-lib/libnvramagentclient.so
+# lib/libnvramagentclient.so: built from source (nvramagentclient/)
 lib/libplayready.so
 lib/libsmartsuspendmanagerservice.so
 lib/libsmartvolume.so

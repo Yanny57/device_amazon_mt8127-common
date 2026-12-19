@@ -25,6 +25,14 @@ void _ZN7android13SensorManager16createEventQueueENS_7String8Ei(void** result, v
     *result = nullptr;
 }
 
+// sp<SensorEventQueue> SensorManager::createEventQueue(String8, int, String16): the A17
+// signature that shim_camera's createEventQueue() wrapper calls
+void _ZN7android13SensorManager16createEventQueueENS_7String8EiNS_8String16E(void** result,
+                                                                             void*, void*, int,
+                                                                             void*) {
+    *result = nullptr;
+}
+
 // Sensor const* SensorManager::getDefaultSensor(int)
 const void* _ZN7android13SensorManager16getDefaultSensorEi(void*, int) {
     return nullptr;

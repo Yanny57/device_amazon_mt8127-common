@@ -1,6 +1,8 @@
 // MediaTek mt66xx vendor wifi HAL. frameworks/opt/net/wifi/libwifi_hal pulls
 // it into libwifi-hal through the "libwifi-hal-mediatek" defaults when
-// BOARD_WLAN_DEVICE is MediaTek.
+// BOARD_WLAN_DEVICE is MediaTek. It must build against the same wifi_hal.h as
+// libwifi-hal and the service (wifi_legacy_headers): the old libhardware_legacy
+// copy has a shorter wifi_hal_fn, which shifts every function table slot.
 
 cc_library_static {
     name: "libwifi-hal-mt66xx",
@@ -23,12 +25,12 @@ cc_library_static {
     ],
     cppflags: ["-Wno-conversion-null"],
     include_dirs: [
-        "hardware/libhardware_legacy/include/hardware_legacy",
+        "hardware/interfaces/wifi/legacy_headers/include/hardware_legacy",
         "external/wpa_supplicant_8/src/drivers",
     ],
     header_libs: [
         "libcutils_headers",
-        "libhardware_legacy_headers",
+        "wifi_legacy_headers",
         "liblog_headers",
         "libutils_headers",
     ],

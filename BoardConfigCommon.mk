@@ -83,6 +83,8 @@ TARGET_USES_ION := true
 TARGET_USES_HWC2 := false
 TARGET_USES_VULKAN := false
 $(call soong_config_set_bool,libui,legacy_gralloc,true)
+# A17 libion is a stub unless legacy_impl is set (MTK blobs use the legacy ION ioctls)
+$(call soong_config_set_bool,libion,legacy_impl,true)
 BOARD_USES_LEGACY_MMAP := true
 MAX_EGL_CACHE_KEY_SIZE := 12*1024
 MAX_EGL_CACHE_SIZE := 1024*1024

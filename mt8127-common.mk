@@ -40,7 +40,7 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     $(DEVICE_COMMON)/rootdir/init.mt8127.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.mt8127.rc \
     $(DEVICE_COMMON)/rootdir/init.mt8127.usb.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.mt8127.usb.rc \
-    $(DEVICE_COMMON)/rootdir/ueventd.mt8127.rc:$(TARGET_COPY_OUT_VENDOR)/ueventd.rc \
+    $(DEVICE_COMMON)/rootdir/ueventd.mt8127.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc \
     $(DEVICE_COMMON)/rootdir/fstab.mt8127:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.mt8127
 
 # Config files
@@ -71,6 +71,7 @@ PRODUCT_PACKAGES += \
     audio.r_submix.default \
     audio.usb.default \
     libalsautils \
+    libnvramagentclient \
     libtinyalsa \
     libtinycompress \
     libtinyxml

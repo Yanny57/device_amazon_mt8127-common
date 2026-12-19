@@ -5,6 +5,11 @@ on early-init
     # a symlink to /vendor/odm (so this binds it onto itself); GSIs ship /odm as an
     # empty directory.
     mount none /vendor/odm /odm bind
+    # There is no metadata partition, but aconfigd needs a writable /metadata for
+    # the A17 flag storage (system_server aborts on missing flags without it).
+    # A tmpfs is enough: the storage is regenerated every boot.
+    mount tmpfs tmpfs /metadata nosuid nodev noexec mode=0755
+    restorecon /metadata
     mount debugfs debugfs /sys/kernel/debug
     chmod 0755 /sys/kernel/debug
     wait /dev/.coldboot_done 10
