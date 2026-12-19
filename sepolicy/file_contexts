@@ -181,3 +181,6 @@
 
 # Root ramdisk script (Q labels every rootfs file at build time)
 /enableswap\.sh      u:object_r:rootfs:s0
+
+# Root symlink to /data/tombstones (BOARD_ROOT_EXTRA_SYMLINKS)
+/tombstones                                             u:object_r:rootfs:s0
