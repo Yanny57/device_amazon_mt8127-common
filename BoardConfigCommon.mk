@@ -102,6 +102,9 @@ NUM_FRAMEBUFFER_SURFACE_BUFFERS := 3
 # Partitions & Filesystem
 BOARD_BOOTIMAGE_PARTITION_SIZE := 16777216
 BOARD_RECOVERYIMAGE_PARTITION_SIZE := 16777216
+# The A17 recovery ramdisk is about 24 MB raw: gzip leaves it at 99% of the
+# 16 MiB partition, which the OTA size check rejects. xz needs CONFIG_RD_XZ.
+BOARD_RAMDISK_USE_XZ := true
 BOARD_SYSTEMIMAGE_PARTITION_SIZE := 2415919104
 BOARD_USERDATAIMAGE_PARTITION_SIZE := 5197381120
 # Q's OTA generator sizes its stash from the cache partition (mmcblk0p12, 128 MiB)
