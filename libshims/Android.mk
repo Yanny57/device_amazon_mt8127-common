@@ -20,7 +20,7 @@ include $(BUILD_SHARED_LIBRARY)
 include $(CLEAR_VARS)
 LOCAL_SRC_FILES := shim_camera.cpp shim_omx.cpp
 LOCAL_SHARED_LIBRARIES := libui liblog libcutils libbinder libutils libshim_sensor
-LOCAL_HEADER_LIBRARIES := libhardware_headers
+LOCAL_HEADER_LIBRARIES := libhardware_headers libandroid_sensor_headers
 LOCAL_C_INCLUDES := frameworks/native/libs/sensor/include
 LOCAL_ALLOW_UNDEFINED_SYMBOLS := true
 LOCAL_MODULE := libshim_libcamera
@@ -45,7 +45,7 @@ LOCAL_SRC_FILES := shim_gui.cpp
 LOCAL_SHARED_LIBRARIES := libui libutils libbinder libhidlbase libhidltransport \
     android.hardware.graphics.bufferqueue@1.0 android.hardware.graphics.bufferqueue@2.0 \
     android.hidl.token@1.0-utils
-LOCAL_HEADER_LIBRARIES := libgui_headers gl_headers libnativebase_headers libnativewindow_headers libbinder_headers
+LOCAL_HEADER_LIBRARIES := libgui_headers libgui_aidl_headers gl_headers libnativebase_headers libnativewindow_headers libbinder_headers
 LOCAL_ALLOW_UNDEFINED_SYMBOLS := true
 LOCAL_C_INCLUDES := frameworks/native/include $(LOCAL_PATH)/include
 LOCAL_MODULE := libshim_gui

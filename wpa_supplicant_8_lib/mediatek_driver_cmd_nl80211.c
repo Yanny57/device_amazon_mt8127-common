@@ -139,7 +139,7 @@ static int wpa_driver_mediatek_set_suspend_mode(struct i802_bss *bss, int suspen
         nlmsg_free(msg);
         return -1;
     }
-    return send_and_recv_msgs(bss->drv, msg, NULL, NULL);
+    return send_and_recv_msgs(bss->drv, msg, NULL, NULL, NULL, NULL);
 }
 
 int wpa_driver_nl80211_driver_cmd(void *priv, char *cmd, char *buf,
